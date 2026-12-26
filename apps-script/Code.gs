@@ -17,7 +17,7 @@ const TABLAS = {
 };
 const NUMEROS = ['gasto', 'resultados', 'impresiones', 'alcance', 'clics', 'clics_enlace', 'vigente', 'borrado'];
 const TIPOS = ['marca', 'cuenta', 'campana', 'conjunto', 'anuncio', 'cambio', 'cargo', 'presupuesto', 'diagnostico'];
-const CLAVE_MINIMA = 12;
+const CLAVE_VALIDA = /^\d{4}$/;
 
 // ───────── Menú de la hoja ─────────
 function onOpen() {
@@ -26,16 +26,43 @@ function onOpen() {
 
 function ponerClave() {
   const ui = SpreadsheetApp.getUi();
-  const r = ui.prompt('Clave de Campañas', 'Escribe una clave de ' + CLAVE_MINIMA + ' letras o más. Si lo dejas vacío, te hago una.', ui.ButtonSet.OK_CANCEL);
+  const r = ui.prompt('Clave de Campañas', 'Escribe 4 números. Los dispositivos ya conectados tendrán que escribirla de nuevo.', ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() !== ui.Button.OK) return;
-  const escrita = r.getResponseText().trim();
-  if (escrita && escrita.length < CLAVE_MINIMA) {
-    ui.alert('Es muy corta', 'Debe tener ' + CLAVE_MINIMA + ' letras o más. No cambié nada.', ui.ButtonSet.OK);
+  const clave = r.getResponseText().trim();
+  if (!CLAVE_VALIDA.test(clave)) {
+    ui.alert('No la cambié', 'Deben ser 4 números, sin letras ni espacios.', ui.ButtonSet.OK);
     return;
   }
-  const clave = escrita || Utilities.getUuid().replace(/-/g, '').slice(0, 16).match(/.{4}/g).join('-');
-  propiedades_().setProperty('CLAVE', huella_('campanas:' + clave)); // se guarda su huella, no la clave
-  ui.alert('Clave guardada', (escrita ? 'Escríbela igual en la app.' : 'Cópiala y pégala en la app:\n\n' + clave) + '\n\nGuárdala en Contraseñas: aquí no se vuelve a ver.', ui.ButtonSet.OK);
+  const p = propiedades_();
+  p.setProperty('CLAVE', huella_('campanas:' + clave)); // se guarda su huella, no la clave
+  ['PASES', 'FALLOS', 'BLOQUEO'].forEach((x) => p.deleteProperty(x));
+  ui.alert('Clave guardada', 'Escríbela igual en la app.', ui.ButtonSet.OK);
+}
+
+// ───────── Entrar ─────────
+/**
+ * La clave de 4 números solo sirve para conectar un dispositivo. Si es correcta, la hoja le da un pase largo, que es lo
+ * que usa después. Cada 5 intentos fallidos nadie puede conectar otro dispositivo por un rato, cada vez más largo; los
+ * que ya tienen pase siguen trabajando.
+ */
+function entrar_(p, clave) {
+  const pr = propiedades_();
+  const espera = Number(pr.getProperty('BLOQUEO')) - Date.now();
+  if (espera > 0) return { ok: false, error: 'bloqueada', minutos: Math.ceil(espera / 60000) };
+  if (huella_('campanas:' + String(p.clave || '').trim()) !== clave) {
+    const fallos = (Number(pr.getProperty('FALLOS')) || 0) + 1;
+    pr.setProperty('FALLOS', String(fallos));
+    if (fallos % 5 === 0) pr.setProperty('BLOQUEO', String(Date.now() + Math.min(15 * Math.pow(4, fallos / 5 - 1), 1440) * 60000));
+    return { ok: false, error: 'clave' };
+  }
+  const pase = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  pr.setProperty('PASES', JSON.stringify([huella_('pase:' + pase)].concat(pases_()).slice(0, 12)));
+  pr.deleteProperty('FALLOS');
+  return { ok: true, pase: pase };
+}
+
+function pases_() {
+  return JSON.parse(propiedades_().getProperty('PASES') || '[]');
 }
 
 // ───────── Lo que contesta a la app ─────────
@@ -48,10 +75,8 @@ function doPost(e) {
     const p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const clave = propiedades_().getProperty('CLAVE');
     if (!clave) return json_({ ok: false, error: 'sin_clave' });
-    if (huella_('campanas:' + String(p.clave || '').trim()) !== clave) {
-      Utilities.sleep(700); // probar claves una por una sale muy lento
-      return json_({ ok: false, error: 'clave' });
-    }
+    if (p.accion === 'entrar') return json_(aSolas_(() => entrar_(p, clave)));
+    if (pases_().indexOf(huella_('pase:' + String(p.pase || ''))) < 0) return json_({ ok: false, error: 'clave' });
     if (p.accion === 'leer') return json_(aSolas_(() => leer_(p)));
     if (p.accion === 'guardar') return json_(aSolas_(() => guardar_(p)));
     if (p.accion === 'leads') return json_(leads_());

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { hojaSimulada } from './hoja-simulada.mjs';
 import { Datos, C, red, conecta, DIR } from './comun.mjs';
 
-const CLAVE = 'clave-de-prueba-larga';
+const CLAVE = '4826';
 const nueva = async () => { const h = hojaSimulada(); h.menu('ponerClave', CLAVE); conecta(h); await Datos.conectar(DIR, CLAVE); return h; };
 const ren = (f, g, r, x = {}) => ({ inicio: f, fin: f, campana: 'Camp A', campana_id: '1', conjunto: 'Conj', conjunto_id: '2', anuncio: 'Foto 1', anuncio_id: '3', gasto: g, resultados: r, impresiones: 1000, alcance: 500, clics: 20, clics_enlace: 10, indicador: 'actions:onsite_conversion.messaging_conversation_started_7d', atribucion: '', ...x });
 const listo = () => Datos.sincronizar();
@@ -13,11 +13,36 @@ async function base() { const h = await nueva(); const m = Datos.guardar('marca'
 test('sin clave o con otra clave no entrega nada', () => {
   const h = hojaSimulada();
   assert.equal(h.manda({ accion: 'leer' }).error, 'sin_clave');
-  h.menu('ponerClave', 'corta'); assert.equal(h.manda({ accion: 'leer', clave: 'corta' }).error, 'sin_clave');
+  for (const mala of ['123', '12345', 'abcd', '']) { h.menu('ponerClave', mala); assert.equal(h.manda({ accion: 'entrar', clave: mala }).error, 'sin_clave'); }
   h.menu('ponerClave', CLAVE);
-  for (const clave of ['', 'otra', null, CLAVE + 'x']) assert.deepEqual(h.manda({ accion: 'leer', clave }), { ok: false, error: 'clave' });
-  assert.equal(h.manda({ accion: 'leer', clave: CLAVE }).ok, true);
+  for (const clave of ['', '0000', null, CLAVE + '1']) assert.deepEqual(h.manda({ accion: 'entrar', clave }), { ok: false, error: 'clave' });
+  for (const x of [{ clave: CLAVE }, { pase: '' }, { pase: CLAVE }, { pase: 'x'.repeat(64) }]) assert.deepEqual(h.manda({ accion: 'leer', ...x }), { ok: false, error: 'clave' });
+  const { pase } = h.manda({ accion: 'entrar', clave: CLAVE });
+  assert.equal(pase.length, 64); assert.equal(h.manda({ accion: 'leer', pase }).ok, true);
   assert.equal(h.manda('{roto').ok, false);
+});
+
+test('cada 5 fallos bloquea cada vez más, sin sacar a los conectados', () => {
+  const reloj = { ms: Date.parse('2026-12-23T16:42:00Z') }, h = hojaSimulada({ reloj }), entra = (clave) => h.manda({ accion: 'entrar', clave });
+  h.menu('ponerClave', CLAVE); const { pase } = entra(CLAVE);
+  for (const min of [15, 60, 240, 960, 1440, 1440]) {
+    for (let i = 0; i < 5; i++) assert.equal(entra('0000').error, 'clave');
+    assert.deepEqual(entra(CLAVE), { ok: false, error: 'bloqueada', minutos: min });
+    assert.equal(h.manda({ accion: 'leer', pase }).ok, true);
+    reloj.ms += min * 60000;
+  }
+  assert.equal(entra(CLAVE).ok, true);
+  h.menu('ponerClave', '1111'); assert.equal(h.manda({ accion: 'leer', pase }).error, 'clave');
+  assert.equal(entra(CLAVE).error, 'clave'); assert.equal(entra('1111').ok, true);
+});
+
+test('si cambia la clave, lo pendiente se sube al volver a entrar', async () => {
+  const { h, m } = await base(); h.menu('ponerClave', '1111');
+  Datos.guardar('campana', { nombre: 'Pendiente', estado: 'planeada' }, null, m.id); await listo();
+  assert.equal(Datos.estado, 'clave'); assert.equal(Datos.pendientes, 1);
+  await assert.rejects(Datos.conectar(DIR, CLAVE)); assert.equal(Datos.pendientes, 1);
+  await Datos.conectar(DIR, '1111'); await listo();
+  assert.equal(Datos.pendientes, 0); assert.equal(h.ver('Registros').filter((f) => String(f).includes('Pendiente')).length, 1);
 });
 
 test('lo guardado regresa igual al abrir en otro dispositivo', async () => {
@@ -67,7 +92,7 @@ test('si la conexión se corta a media carga, no queda a medias ni se duplica al
 
 test('si otro dispositivo cambió la hoja, la carga se recalcula', async () => {
   const { h, m, cu } = await base();
-  h.manda({ clave: CLAVE, accion: 'guardar', envio: 'z', registros: [{ id: 'otra', tipo: 'campana', marca: m.id, nombre: 'De otro', datos: '{"nombre":"De otro","estado":"planeada"}', creado: '2026-12-01 10:00:00', modificado: '2026-12-01 10:00:00', borrado: 0 }] });
+  h.manda({ pase: h.manda({ accion: 'entrar', clave: CLAVE }).pase, accion: 'guardar', envio: 'z', registros: [{ id: 'otra', tipo: 'campana', marca: m.id, nombre: 'De otro', datos: '{"nombre":"De otro","estado":"planeada"}', creado: '2026-12-01 10:00:00', modificado: '2026-12-01 10:00:00', borrado: 0 }] });
   await Datos.cargar(cu.id, [ren('2026-12-01', 100, 4)], 'a.csv', 'Meta Ads');
   assert.equal(Datos.lista('campana').length, 2); assert.equal(gasto(), 100);
 });

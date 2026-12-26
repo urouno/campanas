@@ -95,7 +95,7 @@ export function hojaSimulada({ zona = 'America/Mexico_City', reloj = { ms: Date.
   const mundo = vm.createContext({
     Date: Reloj, JSON, String, Number, Math, Array, isFinite,
     SpreadsheetApp: { openById: (id) => { if (!otras.has(id)) throw new Error('No tienes permiso'); return otras.get(id); }, getActiveSpreadsheet: () => ss, getUi: () => ui, flush: () => {} },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => propiedades.get(k) ?? null, setProperty: (k, v) => propiedades.set(k, String(v)) }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => propiedades.get(k) ?? null, setProperty: (k, v) => propiedades.set(k, String(v)), deleteProperty: (k) => propiedades.delete(k) }) },
     LockService: { getScriptLock: () => ({ tryLock: () => { if (candado || ocupada) return false; candado = true; return true; }, releaseLock: () => { candado = false; } }) },
     ContentService: { MimeType: { JSON: 'application/json' }, createTextOutput: salida },
     Utilities: {

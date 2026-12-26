@@ -1,10 +1,10 @@
-// Sirve la app en esta computadora con una hoja simulada. Uso: node servidor.mjs PUERTO [DATOS.json]. Clave: clave-de-prueba-larga
+// Sirve la app en esta computadora con una hoja simulada. Uso: node servidor.mjs PUERTO [DATOS.json]. Clave: 4826
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { hojaSimulada } from './hoja-simulada.mjs';
 const [puerto = '8771', datos] = process.argv.slice(2), raiz = path.resolve(import.meta.dirname, '..'), h = hojaSimulada({ reloj: { get ms() { return Date.now(); } } });
-h.menu('ponerClave', 'clave-de-prueba-larga');
+h.menu('ponerClave', '4826');
 if (datos) for (const [t, f] of Object.entries(JSON.parse(fs.readFileSync(datos, 'utf8')))) { const s = h.mundo.hoja_(t); if (f.length) h.mundo.escribe_(s, 2, f, t); }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 http.createServer((q, r) => {
