@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+datos/
+*.xlsx
+*.csv
+*.db
+__pycache__/
