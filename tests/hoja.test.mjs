@@ -126,3 +126,24 @@ test('los leads salen sin teléfono, nombre ni plática', async () => {
   assert.deepEqual(r[m.id], [['Ana', 'Campaña', '2026-12-01', 'Sí le alcanza', '2026-12-05'], ['Ana', 'Messenger', '2026-12-02', '', '']]);
   assert.doesNotMatch(t, /461|Pedro|privado|cita/);
 });
+
+test('lo que se escribe directo en la hoja llega sin volver a conectar', async () => {
+  const { h, m, cu } = await base();
+  h.mundo.poner_('Registros', [['pagox1', 'cargo', m.id, '', JSON.stringify({ fecha: '2026-11-30', concepto: 'Cobro de Meta', importe: 4500, moneda: 'MXN', cuenta: cu.id }), '2026-12-26 12:15:00', '2026-12-26 12:15:00', 0]], false);
+  assert.equal(await Datos.sincronizar(), false); assert.equal(Datos.lista('cargo').length, 0);
+  assert.equal(await Datos.sincronizar(true), true); assert.equal(Datos.lista('cargo')[0].importe, 4500);
+  assert.equal(await Datos.sincronizar(true), false);
+  const n = Datos.lista('cargo').length; Datos.guardar('cargo', { fecha: '2026-12-01', importe: 10, concepto: 'Ajuste' }, null, m.id); await Datos.sincronizar(true);
+  assert.equal(Datos.lista('cargo').length, n + 1); assert.equal(Datos.pendientes, 0);
+});
+
+test('el saldo dice cuánto queda y avisa a tiempo', async () => {
+  const { createRequire } = await import('node:module'); const An = createRequire(import.meta.url)('../js/analisis.js');
+  const filas = []; for (let d = '2026-12-10'; d <= '2026-12-25'; d = C.mas(d, 1)) filas.push({ inicio: d, fin: d, gasto: 100, resultados: 4 });
+  const x = An.saldo({ saldo: 1950, fecha: '2026-12-26', filas, corte: '2026-12-25' });
+  assert.deepEqual([x.queda, x.ritmo, x.dias, x.hasta], [1950, 100, 19, '2027-01-14']);
+  assert.equal(An.saldo({ saldo: 500, fecha: '2026-12-23', filas, corte: '2026-12-25' }).queda, 300);
+  assert.equal(An.saldo({ filas, corte: '2026-12-25' }), null);
+  const av = (saldo) => An.alertas({ saldos: [{ id: 'c', ...An.saldo({ saldo, fecha: '2026-12-26', filas, corte: '2026-12-25' }) }], filas, campanas: [], conjuntos: [], anuncios: [], corte: '2026-12-25', hoy: '2026-12-26', par: {}, pesos: String }).lista.filter((a) => a.clave === 'saldo:c')[0]?.nivel;
+  assert.deepEqual([av(1950), av(600), av(200), av(0)], [undefined, 'atento', 'mal', 'mal']);
+});

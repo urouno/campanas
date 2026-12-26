@@ -25,7 +25,9 @@ function probar(filas,hasta,dias,extremo){const p=primera(filas),l=[];if(p==="9"
 function cierre(filas,a,fin,corte,e){const s=corte<a?c0.sumar([]):S(filas,a,corte<fin?corte:fin),de=corte<a?a:c0.mas(corte,1),faltan=de>fin?0:c0.dias(de,fin),ritmo=S(filas,c0.mas(corte,-6),corte).gasto/7,g=ritmo*faltan;
   const r=k=>e&&e[k]?s.resultados+g/e[k]:null;return{gasto:s.gasto+g,ritmo,faltan,real:s,cons:e&&e.confianza&&!e.cons?s.resultados:r("cons"),esp:r("esp"),opt:r("opt")}}
 function planDia(plan,corte){const a=plan.inicio||plan.mes+"-01",fin=plan.fin||c0.finMes(a),total=c0.dias(a,fin),van=corte<a?0:Math.min(total,c0.dias(a,corte));return{a,fin,total,van,esperado:plan.monto*van/total}}
-function alertas({filas,campanas,conjuntos,anuncios,corte,hoy,par,plan,meta,ref,pesos}){
+// Cuánto queda en Meta y hasta qué día alcanza, al ritmo de los últimos 7 días completos.
+function saldo({saldo,fecha,filas,corte}){if(saldo==null||!fecha)return null;const ritmo=S(filas,c0.mas(corte,-6),corte).gasto/7,post=filas.filter(r=>r.inicio>fecha),queda=Math.max(0,saldo-post.reduce((t,r)=>t+(r.gasto||0),0)),al=post.reduce((m,r)=>r.fin>m?r.fin:m,fecha),dias=ritmo>0?Math.floor(queda/ritmo):null;return{queda,ritmo,dias,al,hasta:dias==null?"":c0.mas(al,dias)}}
+function alertas({saldos=[],filas,campanas,conjuntos,anuncios,corte,hoy,par,plan,meta,ref,pesos}){
   const L=[],sin=[],p={...PAR,...par},n=p.ventana,a=c0.mas(corte,-n+1),pa=c0.mas(a,-n),pb=c0.mas(a,-1),pon=(clave,nivel,titulo,dato,revisa,campana)=>L.push({clave,nivel,titulo,dato,revisa,campana});
   const de=(k,id)=>filas.filter(r=>r[k]===id),viva=v=>v.some(r=>r.gasto>0&&r.fin>=c0.mas(corte,-2)),N=x=>Math.round(x).toLocaleString("es-MX"),pc=x=>Math.round(Math.abs(x))+" %",en=`En los últimos ${n} días`;
   const viejo=c0.dias(corte,hoy)-1;if(viejo>3)pon("datos","atento","Los datos ya están viejos",`El último día completo es de hace ${viejo} días.`,"Carga un archivo nuevo de Meta antes de tomar decisiones con estas alertas.");
@@ -35,6 +37,7 @@ function alertas({filas,campanas,conjuntos,anuncios,corte,hoy,par,plan,meta,ref,
     else if(dif>p.ritmo)pon("rapido:"+plan.mes,"atento","El presupuesto se gasta más rápido de lo planeado",`Van ${pesos(g)}; a estas alturas del mes tocaban ${pesos(d.esperado)} (${pc(dif)} más).`,"Revisa el presupuesto diario de los conjuntos activos.");
     else if(dif<-p.ritmo)pon("lento:"+plan.mes,"atento","Se está gastando menos de lo planeado",`Van ${pesos(g)}; a estas alturas del mes tocaban ${pesos(d.esperado)} (${pc(dif)} menos).`,"Revisa si algún conjunto se apagó o tiene poco presupuesto.");
     for(const[id,m]of Object.entries(plan.reparto||{})){const x=campanas.find(c=>c.id===id),y=S(de("campana",id),d.a,corte).gasto;if(x&&m>0&&y>m)pon(`reparto:${plan.mes}:${id}`,"mal",`${x.nombre} rebasó lo que tenía asignado`,`Van ${pesos(y)} de ${pesos(m)} asignados este mes.`,"Reasigna presupuesto en el plan o baja su gasto diario.",id)}}
+  for(const x of saldos){if(x.dias==null)continue;const d=c0.dias(hoy,x.hasta)-1;if(d<=7)pon("saldo:"+x.id,d<=3?"mal":"atento",d<=0?"El saldo de Meta se está acabando":`El saldo de Meta alcanza para ${d===1?"1 día":d+" días"}`,`Quedan ${pesos(x.queda)} y se gastan ${pesos(x.ritmo)} al día.`,"Deposita antes de que se acabe. Si la tarjeta rechaza el cobro, los anuncios se detienen.")}
   for(const c of campanas){const v=de("campana",c.id);if(!viva(v))continue;const s=S(v,a,corte),x=S(v,pa,pb),antes=primera(v)<=pa,uno=s.uno;
     let listo=false;
     if(meta){const e=s.gasto/meta;if(e<p.min)sin.push(`${c.nombre}, costo contra tu objetivo: hay poca inversión todavía.`);else if(s.gasto>s.resultados*meta*(1+p.subio/100)&&raro(s.resultados,e)){listo=true;pon("costo:"+c.id,"mal",`${c.nombre} está arriba del costo que buscas`,`${en} cada ${uno} costó ${s.costo?pesos(s.costo):"más de "+pesos(s.gasto)}; tu objetivo es ${pesos(meta)}.`,"Compara sus anuncios y revisa cuál se lleva el dinero sin traer mensajes.",c.id)}}
@@ -51,5 +54,5 @@ function alertas({filas,campanas,conjuntos,anuncios,corte,hoy,par,plan,meta,ref,
       for(const{y,v:vy}of an){const s=S(vy,a,corte);if(!s.resultados&&s.gasto>=p.sin*base){pon("sin:"+y.id,"mal",`El anuncio ${y.nombre} gasta sin traer mensajes`,`${en} gastó ${pesos(s.gasto)} y no trajo ninguno. Con ese dinero lo normal serían unos ${N(s.gasto/base)}.`,"Considera pausarlo y dejar que los otros usen ese presupuesto.",c.id);continue}
         if(an.length>1&&!dir)mide(y.id,"El anuncio "+y.nombre,vy,"anuncio")}}}
   const o={mal:0,atento:1,bien:2};return{lista:L.sort((x,y)=>o[x.nivel]-o[y.nivel]),sin,desde:a,hasta:corte}}
-return{PAR,q,raro,semanas,escenarios,probar,cierre,planDia,alertas,S,primera}})();
+return{PAR,q,raro,semanas,escenarios,probar,cierre,planDia,saldo,alertas,S,primera}})();
 if(typeof module!=="undefined")module.exports=An;

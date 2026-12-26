@@ -8,7 +8,8 @@ function corte(){const c=ultimaCarga(),r=R.filter(x=>x.marca===V.marca),f=r.redu
 const OBJ="Mensajes a WhatsApp";
 function comparables(objetivo,campana=""){objetivo=objetivo||OBJ;const ids=new Set(deMarca("campana").filter(c=>campana?c.id===campana:c.objetivo===objetivo&&!c.prueba).map(c=>c.id)),an=new Set(deMarca("anuncio").filter(a=>a.prueba).map(a=>a.id));return R.filter(r=>r.marca===V.marca&&ids.has(r.campana)&&(campana||!an.has(r.anuncio)))}
 const refer=(objetivo)=>{const p=par();return An.escenarios(comparables(objetivo),corte(),+p.historial,+p.extremo)};
-function verAlertas(){const p=par(),m=HOY().slice(0,7),plan=planDe(m),ref=refer().esp,r=An.alertas({filas:R.filter(x=>x.marca===V.marca),campanas:deMarca("campana").filter(c=>c.estado==="activa"&&(!c.objetivo||c.objetivo===OBJ)),conjuntos:deMarca("conjunto"),anuncios:deMarca("anuncio"),corte:corte(),hoy:HOY(),par:p,plan,meta:plan?.costo_objetivo||marcaV().costo_objetivo||null,ref,pesos});
+function saldos(){return deMarca("cuenta").filter(c=>!V.cuenta||c.id===V.cuenta).map(c=>({id:c.id,nombre:c.nombre,...An.saldo({saldo:c.saldo,fecha:c.saldo_fecha,filas:R.filter(r=>r.marca===V.marca&&r.cuenta===c.id),corte:corte()})})).filter(x=>x.queda!=null)}
+function verAlertas(){const p=par(),m=HOY().slice(0,7),plan=planDe(m),ref=refer().esp,r=An.alertas({saldos:saldos(),filas:R.filter(x=>x.marca===V.marca),campanas:deMarca("campana").filter(c=>c.estado==="activa"&&(!c.objetivo||c.objetivo===OBJ)),conjuntos:deMarca("conjunto"),anuncios:deMarca("anuncio"),corte:corte(),hoy:HOY(),par:p,plan,meta:plan?.costo_objetivo||marcaV().costo_objetivo||null,ref,pesos});
   const ds=deMarca("diagnostico");r.lista.forEach(a=>a.atendida=ds.filter(d=>d.alerta===a.clave&&d.fecha>=C.mas(HOY(),-14)).map(d=>d.fecha).sort().pop());return r}
 const NIV={mal:["mal","Requiere atención"],atento:["ojo","Para revisar"],bien:["bien","Oportunidad"]};
 const NIC={mal:"ojo",atento:"ojo",bien:"bien"};

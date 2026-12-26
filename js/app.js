@@ -27,7 +27,7 @@ function portada(msg=""){dentroApp=false;document.body.className="fuera";$("#ent
 async function conecta(){const b=$("#conecta .pri"),e=$("#cErr");e.textContent="";b.disabled=true;b.textContent="Conectando…";try{await Datos.conectar($("#cUrl").value,$("#cClave").value);abreApp()}catch(x){e.textContent=x.message;b.disabled=false;b.textContent="Conectar"}}
 function abreApp(){dentroApp=true;document.body.className="";$("#entrada").innerHTML="";refresca();ultimaRuta="";pintar()}
 function verEjemplo(){Datos.ejemplo(Ejemplo(HOY()));V.marca="";V.cuenta=V.campana=V.objetivo="";abreApp()}
-let ultimoTraer=0;const alDia=()=>{if(Datos.demo||!dentroApp)return;ultimoTraer=Date.now();Datos.sincronizar().then(c=>{if(c){refresca();if(!F)pintar(true)}})};
+let ultimoTraer=0;const alDia=()=>{if(Datos.demo||!dentroApp)return;ultimoTraer=Date.now();Datos.sincronizar(true).then(c=>{if(c){refresca();if(!F)pintar(true)}})};
 async function arranca(){Datos.direccion();const q=await Datos.iniciar(e=>{pintaNube();if(e==="nuevo"){refresca();if(!F)pintar(true)}});
   if(q==="sin")return/[?&]ejemplo/.test(location.search)?verEjemplo():portada();if(q==="copia"){abreApp();return alDia()}
   document.body.className="";$("#contenido").innerHTML=`<div class="rejilla"><div class="c8 pila"><section class="tarj">${hueso(3)}</section></div><div class="c4 pila"><section class="tarj">${hueso(2)}</section></div></div>`;try{await Datos.traer();abreApp()}catch(e){portada(e.message)}}
@@ -51,7 +51,7 @@ document.addEventListener("toggle",e=>{if(e.target.id!=="perP"||e.newState!=="op
 for(const v of["dragover","dragleave","drop"])document.addEventListener(v,e=>{e.preventDefault();const z=$("#zona");if(!z)return;z.classList.toggle("encima",v==="dragover"&&z.contains(e.target));if(v==="drop"&&z.contains(e.target))recibir(e.dataTransfer.files[0])});
 $("#nube").onclick=()=>{if(Datos.demo||Datos.estado==="clave")portada(Datos.demo?"":"La clave ya no coincide con la de tu hoja. Escríbela de nuevo.");else HACER.sincroniza()};
 addEventListener("hashchange",()=>{if(H_().open)cierra();if(location.hash!==ultimaRuta)pintar()});addEventListener("resize",()=>{clearTimeout(relojE);relojE=setTimeout(()=>dentroApp&&pintaMenu(),120)});
-addEventListener("online",alDia);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-ultimoTraer>12e4)alDia()});
+addEventListener("online",alDia);setInterval(()=>{if(!document.hidden)alDia()},9e5);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-ultimoTraer>12e4)alDia()});
 addEventListener("scroll",()=>$("#barra").classList.toggle("baja",scrollY>4),{passive:true});
 if("serviceWorker"in navigator&&location.protocol==="https:"){let habia=!!navigator.serviceWorker.controller;navigator.serviceWorker.register("sw.js");navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!habia){habia=true;return}const a=$("#aviso");clearTimeout(reloj);a.innerHTML='<span>Hay una versión nueva</span><button type="button">Actualizar</button>';a.className="on";$("button",a).onclick=()=>location.reload()})}
 document.fonts?.ready.then(()=>dentroApp&&desliza());
