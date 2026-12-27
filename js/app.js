@@ -50,9 +50,10 @@ H_().addEventListener("close",()=>{F=null;if(abrio?.isConnected)abrio.focus({pre
 document.addEventListener("toggle",e=>{if(e.target.id!=="perP"||e.newState!=="open")return;const r=$("#perB").getBoundingClientRect(),p=e.target,w=p.offsetWidth;p.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+"px";p.style.top=Math.min(r.bottom+8,Math.max(8,innerHeight-p.offsetHeight-8))+"px"},true);
 for(const v of["dragover","dragleave","drop"])document.addEventListener(v,e=>{e.preventDefault();const z=$("#zona");if(!z)return;z.classList.toggle("encima",v==="dragover"&&z.contains(e.target));if(v==="drop"&&z.contains(e.target))recibir(e.dataTransfer.files[0])});
 $("#nube").onclick=()=>{if(Datos.demo||Datos.estado==="clave")portada(Datos.demo?"":"La clave ya no coincide con la de tu hoja. Escríbela de nuevo.");else HACER.sincroniza()};
-addEventListener("hashchange",()=>{if(H_().open)cierra();if(location.hash!==ultimaRuta)pintar()});addEventListener("resize",()=>{clearTimeout(relojE);relojE=setTimeout(()=>dentroApp&&pintaMenu(),120)});
+addEventListener("hashchange",()=>{if(H_().open)cierra();if(location.hash!==ultimaRuta)pintar()});// En el celular el alto cambia solo al esconderse la barra de Safari: ahí solo cuenta si cambió el ancho.
+let anchoV=innerWidth;addEventListener("resize",()=>{clearTimeout(relojE);relojE=setTimeout(()=>{if(!dentroApp)return;pintaMenu();if(innerWidth!==anchoV||innerWidth>900)reacomoda();anchoV=innerWidth},120)});
 addEventListener("online",alDia);setInterval(()=>{if(!document.hidden)alDia()},9e5);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-ultimoTraer>12e4)alDia()});
 addEventListener("scroll",()=>$("#barra").classList.toggle("baja",scrollY>4),{passive:true});
 if("serviceWorker"in navigator&&location.protocol==="https:"){let habia=!!navigator.serviceWorker.controller;navigator.serviceWorker.register("sw.js");navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!habia){habia=true;return}const a=$("#aviso");clearTimeout(reloj);a.innerHTML='<span>Hay una versión nueva</span><button type="button">Actualizar</button>';a.className="on";$("button",a).onclick=()=>location.reload()})}
-document.fonts?.ready.then(()=>dentroApp&&desliza());
+document.fonts?.ready.then(()=>{if(dentroApp){desliza();reacomoda()}});
 arranca();

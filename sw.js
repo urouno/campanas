@@ -1,5 +1,5 @@
 // Abre siempre con la copia guardada y baja cada versión completa. Sube el número de CACHE en cada cambio.
-const CACHE = 'campanas-v5';
+const CACHE = 'campanas-v6';
 const ASSETS = ['./', 'index.html', 'estilos.css', 'manifest.webmanifest', 'js/calculos.js', 'js/analisis.js', 'js/lector.js', 'js/datos.js', 'js/piezas.js', 'js/pantallas.js', 'js/planeacion.js', 'js/ejemplo.js', 'js/app.js', 'letras/inter.woff2', 'letras/jakarta.woff2', 'iconos/icono.svg', 'iconos/icono-192.png', 'iconos/apple-touch-icon.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 // Solo borra versiones viejas de esta app: las demás de urouno.github.io guardan su copia en el mismo lugar.

@@ -75,7 +75,19 @@ function cuentan(raiz){$$("[data-cuenta]",raiz).forEach(e=>{const k=e.dataset.cu
 function desliza(raiz=document){$$("[data-desliza]",raiz).forEach(c=>{const m=$(":scope>.marca",c),a=$('[aria-pressed=true],[aria-current=page]',c),k=c.dataset.desliza;if(!m)return;if(!a||!a.offsetWidth){m.style.opacity=0;return}const r={x:a.offsetLeft,y:a.offsetTop,w:a.offsetWidth,h:a.offsetHeight},v=antesM.get(k);antesM.set(k,r);Object.assign(m.style,{opacity:1,width:r.w+"px",height:r.h+"px",transform:`translate(${r.x}px,${r.y}px)`});
   if(v&&(v.x!==r.x||v.y!==r.y)&&!quieto())m.animate([{transform:`translate(${v.x}px,${v.y}px) scale(${v.w/r.w},${v.h/r.h})`},{transform:`translate(${r.x}px,${r.y}px)`}],{duration:260,easing:CURVA})})}
 function entra(raiz){if(quieto())return;$$(".tarj,.kpi,.suelta",raiz).filter(e=>!e.parentElement.closest(".tarj")).slice(0,9).forEach((e,i)=>e.animate([{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{duration:320,delay:i*45,easing:CURVA,fill:"backwards"}))}
-function vive(raiz,nueva){$$(".gr",raiz).forEach(g=>{g._w=Math.round(g.clientWidth);dibuja(g,true);mira.observe(g)});cuentan(raiz);desliza(raiz);if(nueva)entra(raiz)}
+// Que nada quede asomado: si la tarjeta de abajo solo se ve en parte, la gráfica de arriba crece hasta llenar la pantalla;
+// si es la gráfica la que se corta por poco, se encoge para verse entera. Los pliegues abiertos no cuentan.
+const MINIMO=150;
+function acomoda(raiz=$("#contenido")){const g=$(".gr",raiz),t=g?.closest(".tarj");if(!t||g.closest("details"))return;const alto0=GR.get(g.dataset.g)?.alto||260;g.style.height=alto0+"px";
+  const ab=$$("details[open]",raiz);ab.forEach(d=>d.open=false);
+  const nav=$("aside"),fondo=innerHeight-(getComputedStyle(nav).position==="fixed"?nav.offsetHeight:0),cc=raiz.getBoundingClientRect().top+scrollY,lee=x=>{const r=x.getBoundingClientRect();return{x,i:r.left,d:r.right,a:r.top+scrollY,b:r.bottom+scrollY}},yo=lee(t),
+    l=$$(".tarj,.resH",raiz).filter(x=>x!==t&&x.offsetHeight&&!x.parentElement.closest(".tarj")).map(lee).filter(r=>r.i<yo.d-1&&r.d>yo.i+1&&r.a>=yo.b-1).sort((p,q)=>p.a-q.a);
+  ab.forEach(d=>d.open=true);if(cc>=fondo)return;
+  let h_=alto0;if(yo.b>fondo){const sobra=yo.b-fondo+8;if(alto0-sobra>=MINIMO)h_=alto0-sobra}
+  else{let k=l.findIndex(r=>r.b>fondo);if(k>0&&l[k-1].x.classList.contains("resH"))k--;const n=l[k];if(n&&n.a<fondo&&fondo-n.a<=fondo*.4)h_=alto0+fondo-n.a}
+  g.style.height=Math.round(h_)+"px"}
+function reacomoda(){const g=$("#contenido .gr");if(!g)return;const v=g.offsetHeight;acomoda();if(g.offsetHeight!==v)dibuja(g)}
+function vive(raiz,nueva){acomoda(raiz);$$(".gr",raiz).forEach(g=>{g._w=Math.round(g.clientWidth);dibuja(g,true);mira.observe(g)});cuentan(raiz);desliza(raiz);if(nueva)entra(raiz)}
 
 /* ---------- ventanas ---------- */
 let F=null,abrio=null;
